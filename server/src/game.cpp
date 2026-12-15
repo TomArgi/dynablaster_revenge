@@ -41,7 +41,10 @@
 #include "timepacket.h"
 
 // Qt
+#include <QRandomGenerator>
 #include <QSettings>
+
+#include <algorithm>
 #include <QTcpServer>
 #include <QTcpSocket>
 
@@ -554,19 +557,40 @@ void Game::broadcastStartPositions()
 */
 void Game::initializePlayerStartPositions()
 {
-   int startPositionIndex = 0;
-   foreach (Player* currentPlayer, mPlayers)
+   auto spawnOrder = mPlayers.keys();
+   if (spawnOrder.size() > 1)
    {
+      // Keep the same slots, but give each returning player a different one.
+      const auto repeatsSpawn = [&]()
+      {
+         const int commonSlots = qMin(spawnOrder.size(), mPreviousSpawnOrder.size());
+         for (int i = 0; i < commonSlots; ++i)
+         {
+            if (spawnOrder.at(i) == mPreviousSpawnOrder.at(i))
+               return true;
+         }
+         return false;
+      };
+
+      do
+      {
+         std::shuffle(spawnOrder.begin(), spawnOrder.end(), *QRandomGenerator::global());
+      }
+      while (repeatsSpawn());
+   }
+   mPreviousSpawnOrder = spawnOrder;
+
+   for (int index = 0; index < spawnOrder.size(); ++index)
+   {
+      Player* currentPlayer = mPlayers.value(spawnOrder.at(index));
       // reset player's extras
       currentPlayer->reset();
       currentPlayer->getPlayerRotation()->reset();
 
       // reposition player
-      QPoint startPosition = mMap->getStartPosition(startPositionIndex);
+      QPoint startPosition = mMap->getStartPosition(index);
       currentPlayer->setX(startPosition.x() + 0.5f);
       currentPlayer->setY(startPosition.y() + 0.5f);
-
-      startPositionIndex++;
    }
 
    setStartPositionsInitialized(true);

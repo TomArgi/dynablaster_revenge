@@ -391,6 +391,7 @@ class Game : public QObject
 
       //! map id <-> player
       QMap<qint8, Player*> mPlayers;
+      QList<qint8> mPreviousSpawnOrder;
 
       //! map of expected packet sizes
       QMap<QTcpSocket*, quint16> mPacketSizes;
