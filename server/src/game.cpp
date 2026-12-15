@@ -328,6 +328,9 @@ void Game::initialize()
 */
 void Game::initializeMap()
 {
+   mCollectedExtras.clear();
+   mPendingDeathDrops.clear();
+
    // if there are still items in the destroyed map, clear that map.
    // that map is only processed in 'bombExploded()' which is only triggered
    // when the game is not stopped. therefore the may be items left in this
@@ -745,6 +748,8 @@ void Game::update()
    {
       // check if player collects extras
       updateExtras();
+      if (!mPendingDeathDrops.isEmpty())
+         placeDeathDrops();
 
       // update field immunity
       updateImmuneTimes();
@@ -1303,6 +1308,27 @@ void Game::createInfection(
 //-----------------------------------------------------------------------------
 /*!
 */
+void Game::placeDeathDrops()
+{
+   auto drop = mPendingDeathDrops.begin();
+   while (drop != mPendingDeathDrops.end())
+   {
+      // Multiple victims can share a tile. Wait for the previous item to clear.
+      if (mMap->getItem(drop->x, drop->y))
+      {
+         ++drop;
+         continue;
+      }
+
+      auto* extra = new ExtraMapItem(-1, drop->type, drop->x, drop->y);
+      mMap->setItem(drop->x, drop->y, extra);
+      makeFieldImmune(drop->x, drop->y);
+      extra->initializeStartTime();
+      mOutgoingPackets.append(new ExtraMapItemCreatedPacket(extra));
+      drop = mPendingDeathDrops.erase(drop);
+   }
+}
+
 void Game::updateExtras()
 {
    QMapIterator<QTcpSocket*, Player*> p(mPlayerSockets);
@@ -1311,6 +1337,9 @@ void Game::updateExtras()
       p.next();
 
       Player* player = p.value();
+
+      if (player->isKilled())
+         continue;
 
       // init player position
       int x = static_cast<int32_t>(floor(player->getX()));
@@ -1328,6 +1357,8 @@ void Game::updateExtras()
 
          // evaluate extra and pass it to the player
          ExtraMapItem* extra = dynamic_cast<ExtraMapItem*>(mapItem);
+         if (extra->getExtraType() != Constants::ExtraSkull)
+            mCollectedExtras[player->getId()].append(extra->getExtraType());
 
          switch (extra->getExtraType())
          {
@@ -1999,6 +2030,12 @@ void Game::bombExploded(BombMapItem* bomb, bool /*unused*/)
                         if (!currentPlayer->isInvincible())
                         {
                            currentPlayer->setKilled(true);
+                           const auto pickups = mCollectedExtras.take(currentPlayer->getId());
+                           if (!pickups.isEmpty())
+                           {
+                              const int index = QRandomGenerator::global()->bounded(pickups.size());
+                              mPendingDeathDrops.append(DeathDrop{xDist, yDist, pickups.at(index)});
+                           }
 
                            // rotate killed player towards the bomb that killed him
                            rotateDeadPlayerTowardsBomb(
@@ -2317,6 +2354,7 @@ void Game::bombExploded(BombMapItem* bomb, bool /*unused*/)
 
       // then the "item destroyed" packets
       mOutgoingPackets.append(removeItems);
+      placeDeathDrops();
    }
 }
 
@@ -3357,6 +3395,7 @@ void Game::removePlayer(Player* player, QTcpSocket* playerSocket)
 
    mPlayerSockets.remove(playerSocket);
    mPlayers.remove(player->getId());
+   mCollectedExtras.remove(player->getId());
 
    // reset player stats on leave game event
    player->resetStats();
