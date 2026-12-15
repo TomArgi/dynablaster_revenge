@@ -1,3 +1,4 @@
+/.build/
 .obj
 .moc
 .qmake.stash
