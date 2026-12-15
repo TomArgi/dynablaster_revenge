@@ -22,6 +22,20 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 Push-Location $PSScriptRoot
 $originalPath = $env:Path
 try {
+    # Make Git available to this script and its child processes only.
+    if (!(Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue)) {
+        $gitDir = @(
+            "$env:ProgramFiles\Git\cmd"
+            "$env:LOCALAPPDATA\Programs\Git\cmd"
+            "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\git\cmd"
+        ) | Where-Object { Test-Path -LiteralPath "$_\git.exe" -PathType Leaf } |
+            Select-Object -First 1
+        if (!$gitDir) {
+            throw 'Git was not found. Install Git for Windows with winget install --id Git.Git -e, then reopen PowerShell.'
+        }
+        $env:Path = "$gitDir;$env:Path"
+    }
+
     $commit = Invoke-Checked git rev-parse HEAD
     if (Invoke-Checked git status --porcelain --untracked-files=no) {
         throw 'Commit or stash tracked changes before building a release.'
@@ -43,7 +57,7 @@ try {
     $QtDir = (Resolve-Path $QtDir).Path
     $CompilerSetup = (Resolve-Path $CompilerSetup).Path
     $Jom = (Resolve-Path $Jom).Path
-    $env:Path = "$QtDir\bin;$originalPath"
+    $env:Path = "$QtDir\bin;$env:Path"
     $work = Join-Path "$PSScriptRoot\.build\releases" ([guid]::NewGuid().ToString('N').Substring(0,12))
     $source = "$work\src"
     $stage = "$work\package"
