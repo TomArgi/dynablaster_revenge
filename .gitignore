@@ -11,3 +11,9 @@ Makefile.Debug
 Makefile.Release
 debug
 release
+
+# Local scripts
+/client/scripts/createvsproject.bat
+/client/scripts/valgrind.sh
+/linux/server.sh
+/release.ps1
