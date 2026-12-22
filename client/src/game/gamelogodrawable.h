@@ -225,6 +225,7 @@ class GameLogoDrawable : public SphereFragmentsDrawable
       // textures
 
       //! cube texture
+      Texture mStimTexture;
       Texture mCubeTexture[CUBE_COUNT];
 
       // highlighting
