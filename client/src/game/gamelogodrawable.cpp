@@ -10,6 +10,7 @@
 
 // engine
 #include "gldevice.h"
+#include "image/image.h"
 #include "nodes/mesh.h"
 #include "renderdevice.h"
 #include "shaderpool.h"
@@ -142,11 +143,28 @@ void GameLogoDrawable::paintGL()
 
       initOrthoGlParameters();
 
-      mLayerDynablaster->render(
-         20.0f * cos(mTime * 0.03f),
-         30.0f + 15.0f * sin(mTime * 0.04f),
-         mAlpha
-      );
+      const float logoX = 20.0f * cos(mTime * 0.03f);
+      const float logoY = 30.0f + 15.0f * sin(mTime * 0.04f);
+      if (mStimTexture)
+      {
+         // Position on the globe in the 1920 x 1080 logo canvas.
+         glPushMatrix();
+         glTranslatef(890.0f + logoX, 215.0f + logoY, 0.0f);
+         glRotatef(-15.0f, 0.0f, 0.0f, 1.0f);
+         glBindTexture(GL_TEXTURE_2D, mStimTexture);
+         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+         glColor4f(mAlpha, mAlpha, mAlpha, mAlpha);
+         glBegin(GL_QUADS);
+         glTexCoord2f(0, 0); glVertex2f(-190, -49);
+         glTexCoord2f(0, 1); glVertex2f(-190,  49);
+         glTexCoord2f(1, 1); glVertex2f( 190,  49);
+         glTexCoord2f(1, 0); glVertex2f( 190, -49);
+         glEnd();
+         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+         glPopMatrix();
+      }
+
+      mLayerDynablaster->render(logoX, logoY, mAlpha);
 
       mLayerRevenge->render(
          30.0f * cos(mTime * 0.03f),
@@ -517,6 +535,16 @@ void GameLogoDrawable::cleanupGlParameters()
 void GameLogoDrawable::initializeLayers()
 {
    mPsd.load(qPrintable(mFilename));
+
+   // Premultiply before mipmapping to avoid dark edges in the transparent gaps.
+   const QImage stim = QImage("data/logo/stim.png").convertToFormat(QImage::Format_ARGB32_Premultiplied);
+   if (!stim.isNull())
+   {
+      Image image(stim.width(), stim.height());
+      memcpy(image.getData(), stim.constBits(), stim.sizeInBytes());
+      mStimTexture = TexturePool::Instance()->getTexture(
+         &image, TexturePool::Trilinear | TexturePool::Clamp);
+   }
 
    // assign layers to menu page items
    for (int l = 0; l < mPsd.getLayerCount(); l++)
