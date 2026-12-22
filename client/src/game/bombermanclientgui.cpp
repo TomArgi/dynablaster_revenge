@@ -28,7 +28,6 @@
 #include "hotkeydrawable.h"
 #include "loadingdrawable.h"
 #include "menujoystickhandler.h"
-#include "musicplayerdrawable.h"
 #include "positioninterpolation.h"
 #include "roundsdrawable.h"
 #include "soundmanager.h"
@@ -826,15 +825,6 @@ void BombermanClientGui::initSignalSlot()
       SIGNAL(playerInfected(int,Constants::SkullType,int,int,int)),
       mGameView->getGameStatsDrawable(),
       SLOT(playerInfected(int,Constants::SkullType,int,int,int))
-   );
-
-   // playlist
-   connect(
-      SoundManager::getInstance(),
-      SIGNAL(musicPlaying(QString,QString,QString)),
-      mGameView->getMusicPlayerDrawable(),
-      SLOT(showCurrentlyPlaying(QString,QString,QString)),
-      Qt::QueuedConnection
    );
 
    // game stats
