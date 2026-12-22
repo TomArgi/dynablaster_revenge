@@ -329,7 +329,6 @@ void Game::initialize()
 void Game::initializeMap()
 {
    mCollectedExtras.clear();
-   mPendingDeathDrops.clear();
 
    // if there are still items in the destroyed map, clear that map.
    // that map is only processed in 'bombExploded()' which is only triggered
@@ -748,8 +747,6 @@ void Game::update()
    {
       // check if player collects extras
       updateExtras();
-      if (!mPendingDeathDrops.isEmpty())
-         placeDeathDrops();
 
       // update field immunity
       updateImmuneTimes();
@@ -1308,24 +1305,41 @@ void Game::createInfection(
 //-----------------------------------------------------------------------------
 /*!
 */
-void Game::placeDeathDrops()
+void Game::placeDeathDrops(QList<Constants::ExtraType> drops)
 {
-   auto drop = mPendingDeathDrops.begin();
-   while (drop != mPendingDeathDrops.end())
-   {
-      // Multiple victims can share a tile. Wait for the previous item to clear.
-      if (mMap->getItem(drop->x, drop->y))
-      {
-         ++drop;
-         continue;
-      }
+   if (drops.isEmpty())
+      return;
 
-      auto* extra = new ExtraMapItem(-1, drop->type, drop->x, drop->y);
-      mMap->setItem(drop->x, drop->y, extra);
-      makeFieldImmune(drop->x, drop->y);
+   QList<QPoint> fields;
+   for (int y = 0; y < mMap->getHeight(); ++y)
+   {
+      for (int x = 0; x < mMap->getWidth(); ++x)
+      {
+         auto* item = mMap->getItem(x, y);
+         if (!item || (item->getType() == MapItem::Bomb &&
+                       !static_cast<BombMapItem*>(item)->getShadowedItem()))
+            fields.append(QPoint(x, y));
+      }
+   }
+
+   // Shuffle the loot too, so scarcity doesn't favor the first victim.
+   auto& rng = *QRandomGenerator::global();
+   std::shuffle(fields.begin(), fields.end(), rng);
+   std::shuffle(drops.begin(), drops.end(), rng);
+   const int count = qMin(fields.size(), drops.size());
+   for (int i = 0; i < count; ++i)
+   {
+      const auto pos = fields.at(i);
+      auto* extra = new ExtraMapItem(-1, drops.at(i), pos.x(), pos.y());
+      if (auto* bomb = static_cast<BombMapItem*>(mMap->getItem(pos.x(), pos.y())))
+         bomb->setShadowedItem(extra);
+      else
+      {
+         mMap->setItem(pos.x(), pos.y(), extra);
+         makeFieldImmune(pos.x(), pos.y());
+      }
       extra->initializeStartTime();
       mOutgoingPackets.append(new ExtraMapItemCreatedPacket(extra));
-      drop = mPendingDeathDrops.erase(drop);
    }
 }
 
@@ -1805,6 +1819,7 @@ void Game::bombExploded(BombMapItem* bomb, bool /*unused*/)
    if (getState() != Constants::GameStopped)
    {
       QList<Packet*> removeItems;
+      QList<Constants::ExtraType> deathDrops;
 
       // init
       MapItem* mapItem = nullptr;
@@ -2030,12 +2045,7 @@ void Game::bombExploded(BombMapItem* bomb, bool /*unused*/)
                         if (!currentPlayer->isInvincible())
                         {
                            currentPlayer->setKilled(true);
-                           const auto pickups = mCollectedExtras.take(currentPlayer->getId());
-                           if (!pickups.isEmpty())
-                           {
-                              const int index = QRandomGenerator::global()->bounded(pickups.size());
-                              mPendingDeathDrops.append(DeathDrop{xDist, yDist, pickups.at(index)});
-                           }
+                           deathDrops += mCollectedExtras.take(currentPlayer->getId());
 
                            // rotate killed player towards the bomb that killed him
                            rotateDeadPlayerTowardsBomb(
@@ -2354,7 +2364,7 @@ void Game::bombExploded(BombMapItem* bomb, bool /*unused*/)
 
       // then the "item destroyed" packets
       mOutgoingPackets.append(removeItems);
-      placeDeathDrops();
+      placeDeathDrops(deathDrops);
    }
 }
 

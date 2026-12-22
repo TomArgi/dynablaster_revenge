@@ -284,7 +284,7 @@ class Game : public QObject
 
       //! check if player collects an extra
       void updateExtras();
-      void placeDeathDrops();
+      void placeDeathDrops(QList<Constants::ExtraType> drops);
 
       //! check if infected players collide
       void updateInfections();
@@ -394,14 +394,7 @@ class Game : public QObject
       QMap<qint8, Player*> mPlayers;
       QList<qint8> mPreviousSpawnOrder;
 
-      struct DeathDrop
-      {
-         int x;
-         int y;
-         Constants::ExtraType type;
-      };
       QMap<qint8, QList<Constants::ExtraType>> mCollectedExtras;
-      QList<DeathDrop> mPendingDeathDrops;
 
       //! map of expected packet sizes
       QMap<QTcpSocket*, quint16> mPacketSizes;

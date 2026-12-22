@@ -11,6 +11,7 @@ Makefile.Debug
 Makefile.Release
 debug
 release
+/release.zip
 
 # Local scripts
 /client/scripts/createvsproject.bat
