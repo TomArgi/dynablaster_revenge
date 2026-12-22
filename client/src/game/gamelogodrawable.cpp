@@ -147,9 +147,9 @@ void GameLogoDrawable::paintGL()
       const float logoY = 30.0f + 15.0f * sin(mTime * 0.04f);
       if (mStimTexture)
       {
-         // Position on the globe in the 1920 x 1080 logo canvas.
+         // Position left of the globe in the 1920 x 1080 logo canvas.
          glPushMatrix();
-         glTranslatef(890.0f + logoX, 215.0f + logoY, 0.0f);
+         glTranslatef(570.0f + logoX, 267.0f + logoY, 0.0f);
          glRotatef(-15.0f, 0.0f, 0.0f, 1.0f);
          glBindTexture(GL_TEXTURE_2D, mStimTexture);
          glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
